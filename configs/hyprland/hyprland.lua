@@ -224,6 +224,7 @@ local function key(chord, description, handler, opts) bind(super .. chord, descr
 key("Return", "Открыть терминал", exec("kitty"))
 key("Q", "Закрыть окно", dsp.window.close())
 bind("ALT + F4", "Закрыть окно", dsp.window.close())
+bind("ALT + Tab", "Переключить окно", exec("noctalia msg window-switcher hold"))
 key("Space", "Обзор окон", function()
     for _, layer in ipairs(hl.get_layers({ namespace = "noctalia-window-switcher" })) do
         if layer.mapped then

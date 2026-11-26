@@ -16,6 +16,10 @@ transparency_mode = "solid"
 borders = true
 shadow = true
 
+[shell.window_switcher]
+style = "grid"
+show_count = false
+
 [shell.keyboard_layout.custom_labels]
 "English (US)" = "EN"
 "Russian" = "RU"
