@@ -16,28 +16,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    herdr = {
-      url = "github:herdrdev/herdr/v0.9.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     noctalia = {
       url = "github:noctalia-dev/noctalia/v5.6.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    nub = {
-      url = "github:nubjs/nub/v0.9.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     purple = {
       url = "github:erickochen/purple";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    fastpotify = {
-      url = "github:crmne/fastpotify/v0.7.1";
     };
 
     raspberryDesktop = {
@@ -87,6 +73,16 @@
           sshLanInterface = "wlp3s0";
           configRoot = "/home/k/nixos";
         };
+        pc = {
+          hostname = "pc";
+          profile = "desktop";
+          hyprlandEnabled = true;
+          username = "k";
+          systemStateVersion = "26.05";
+          homeStateVersion = "24.05";
+          sshLanInterface = "enp6s0";
+          configRoot = "/home/k/src/nixos-config-pc";
+        };
       };
       mkHost =
         host:
@@ -97,7 +93,9 @@
           inherit system;
           modules = [ (./hosts + "/${host}") ];
           specialArgs = {
-            inherit host inputs;
+            inherit inputs;
+            host = settings.profile or host;
+            hyprlandEnabled = settings.hyprlandEnabled or false;
             configRoot = settings.configRoot;
             inherit (settings)
               hostname
@@ -113,6 +111,7 @@
       nixosConfigurations = {
         desktop = mkHost "desktop";
         laptop = mkHost "laptop";
+        pc = mkHost "pc";
       };
     };
 }

@@ -1,12 +1,10 @@
-# Discord ships as a self-updating binary. When Discord forces a client upgrade,
-# the nix build will fail on hash mismatch — update version + all hashes below.
-{ pkgs, lib, ... }:
+{ config, options, pkgs, lib, ... }:
 let
+  discordPackage = config.programs.nixcord.finalPackage.discord;
 
-  # OpenH264 для декодирования H.264 видео в Discord
-  # Discord ожидает библиотеку в discord_asset_cache с конкретным именем
-  openh264Version = "2.5.1";
-  openh264Abi = "7";
+  # Discord проверяет имя и SHA-256 распакованной библиотеки.
+  openh264Version = "2.7.0";
+  openh264Abi = "8";
   openh264Filename = "libopenh264-${openh264Version}-linux64.${openh264Abi}.so";
 
   openh264-discord = pkgs.stdenvNoCC.mkDerivation {
@@ -14,13 +12,8 @@ let
     version = openh264Version;
 
     src = pkgs.fetchurl {
-      # Internet Archive первым — Cisco CDN геоблокирует многие регионы (403)
-      # См. https://github.com/cisco/openh264/issues/3886
-      urls = [
-        "https://web.archive.org/web/20250821053331/https://ciscobinary.openh264.org/${openh264Filename}.bz2"
-        "https://ciscobinary.openh264.org/${openh264Filename}.bz2"
-      ];
-      hash = "sha256-guQ224YGQz4/gjx//zJpxDs7o/ElEKhR73sVa4CtGxE=";
+      url = "https://ciscobinary.openh264.org/${openh264Filename}.bz2";
+      hash = "sha256-RK0N0sWvK6yE0m+J8utOJocIuHOTI9FdM4N/ciHOSYA=";
     };
 
     nativeBuildInputs = [ pkgs.bzip2 ];
@@ -48,6 +41,13 @@ let
   };
 in
 {
+  # Own the user-level entry, which takes precedence over profile desktop entries.
+  xdg.dataFile."applications/discord-canary.desktop".source =
+    pkgs.runCommand "discord-canary.desktop" { } ''
+      substitute "${discordPackage}/share/applications/discord-canary.desktop" "$out" \
+        --replace-fail 'Exec=DiscordCanary ' 'Exec=${lib.getExe' discordPackage "DiscordCanary"} '
+    '';
+
   # Equicord/Nixcord is the only Discord client installed here.
   # Keep the normal emoji set: no external Apple Emoji CSS/theme is loaded.
   programs.nixcord = {
@@ -71,21 +71,26 @@ in
       };
     };
     discord = {
+      package = options.programs.nixcord.discord.package.default.overrideAttrs (old: {
+        stageModules = pkgs.writeShellScript "discord-stage-with-openh264" ''
+          set -e
+          profile="''${DISCORD_USER_DATA_DIR:-''${XDG_CONFIG_HOME:-$HOME/.config}}/discordcanary"
+          ${lib.getExe' pkgs.coreutils "install"} -CDTm644 \
+            ${openh264-discord}/${openh264Filename} \
+            "$profile/discord_asset_cache/openh264/${openh264Filename}"
+          exec ${old.stageModules} "$@"
+        '';
+      });
       settings = {
         enableHardwareAcceleration = true;
         openH264Enabled = true;
-        openasar.setup = true;
       };
       branches = [ "canary" ];
       commandLineArgs = [ "--proxy-server=http://127.0.0.1:2080" ];
       equicord.enable = true;
-      openASAR.enable = true;
+      # Штатный загрузчик передаёт проверяемый OpenH264 pin в desktop core.
+      openASAR.enable = false;
       krisp.enable = true;
     };
-  };
-
-  # Декларативно размещаем openh264 в asset cache Discord Canary
-  home.file.".config/discordcanary/discord_asset_cache/openh264/${openh264Filename}" = {
-    source = "${openh264-discord}/${openh264Filename}";
   };
 }

@@ -6,6 +6,16 @@
 let
   port = "3080";
 
+  dshBootstrap = pkgs.writeShellApplication {
+    name = "dsh-bootstrap";
+    runtimeInputs = with pkgs; [
+      coreutils
+      git
+      openssh
+    ];
+    text = builtins.readFile ./dsh-bootstrap.sh;
+  };
+
   # dsh boot needs node-addon-require-builtin, which locates private Node state
   # by pattern-matching the binary. It only recognizes the official nodejs.org
   # builds; every nixpkgs nodejs fails with Unsupported/no-getter.
@@ -121,6 +131,16 @@ in
     dshUpdate
     dshDesktop
   ];
+
+  systemd.user.services.dsh-bootstrap = {
+    Unit.Description = "Clone the private DSH checkout if missing";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${dshBootstrap}/bin/dsh-bootstrap";
+      TimeoutStartSec = 110;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
 
   systemd.user.services.dsh-web = {
     Unit.Description = "DeepSeek Harness Web UI";

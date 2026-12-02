@@ -2,6 +2,7 @@
   config,
   configRoot,
   host,
+  hyprlandEnabled ? false,
   lib,
   pkgs,
   username,
@@ -21,7 +22,7 @@ let
     exec ${pkgs.niri}/bin/niri-session
   '';
 
-  laptop = host == "laptop";
+  laptop = host == "laptop" || hyprlandEnabled;
   hyprlandConfig = "${configRoot}/configs/hyprland";
   hyprland = config.programs.hyprland.package;
   uwsm = config.programs.uwsm.package;

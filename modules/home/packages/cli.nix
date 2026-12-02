@@ -25,7 +25,7 @@ let
     exec ${bunLatest}/bin/bunx --bun @oh-my-pi/pi-coding-agent@18.1.20 "$@"
   '';
   kimi = pkgs.writeShellScriptBin "kimi" ''
-    exec ${pkgs.nodejs}/bin/npx --yes @moonshot-ai/kimi-code@latest "$@"
+    exec ${pkgs.nodejs}/bin/npx --yes @moonshot-ai/kimi-code@2.7.3 "$@"
   '';
 in
 {
@@ -58,7 +58,6 @@ in
     opencode # OpenCode coding agent CLI
     hyperfine # benchmarking tool
     llmfit # match LLM models to available hardware
-    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
     pastel # cli to manipulate colors
     swappy # snapshot editing tool
     tdf # cli pdf viewer

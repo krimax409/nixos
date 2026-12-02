@@ -2,11 +2,11 @@
 let
   zcode = pkgs.stdenv.mkDerivation rec {
     pname = "zcode";
-    version = "3.11.2";
+    version = "4.0.0";
 
     src = pkgs.fetchurl {
       url = "https://cdn-zcode.z.ai/zcode/electron/releases/${version}/linux-x64/ZCode-${version}-linux-x64.deb";
-      hash = "sha256-fRO4OGMTAs9h4bgEDLZ/NJ7CNWZ5WJfxdGQyxcXXfVs=";
+      hash = "sha256-QC8O6g49+iPjF2UlrgjQ9BAc7WTdu+d8iK3ofFOrJWo=";
     };
 
     nativeBuildInputs = with pkgs; [
@@ -260,9 +260,6 @@ in
 
     ## Communication
     telegram-desktop
-
-    ## Office
-    libreoffice
 
     ## Password manager
     bitwarden-desktop

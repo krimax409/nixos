@@ -21,7 +21,7 @@ hl.env("XCURSOR_THEME", "Posy_Cursor")
 hl.env("XCURSOR_SIZE", "24")
 
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1 })
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = testing and 1 or "auto" })
+hl.monitor({ output = "", mode = os.getenv("HYPRLAND_MONITOR_MODE") or "preferred", position = "auto", scale = testing and 1 or "auto" })
 
 hl.config({
     general = {

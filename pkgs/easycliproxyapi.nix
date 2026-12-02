@@ -13,6 +13,7 @@
   expat,
   gdk-pixbuf,
   glib,
+  harfbuzz,
   gtk3,
   libappindicator-gtk3,
   libX11,
@@ -56,6 +57,7 @@ stdenv.mkDerivation rec {
     expat
     gdk-pixbuf
     glib
+    harfbuzz
     gtk3
     libappindicator-gtk3
     libX11
@@ -122,6 +124,8 @@ stdenv.mkDerivation rec {
     fi
 
     export GTK_CSD=0
+    export NIX_LD_LIBRARY_PATH="''${app_libs}''${NIX_LD_LIBRARY_PATH:+:$NIX_LD_LIBRARY_PATH}"
+    unset LD_LIBRARY_PATH
     exec "''${payload_dir}/EasyCLIProxyAPI" "''$@"
     EOF
 
