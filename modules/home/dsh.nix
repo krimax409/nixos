@@ -1,11 +1,5 @@
-# DeepSeek Harness (dsh). Nix ships only the wrappers; the npm package lives
-# in ~/.local/share/dsh and is updated by hand with `dsh-update` (no rollback).
-# There is no Linux desktop build upstream, so "DeepSeek Harness" in the app
-# launcher is the Web UI (dsh-web user service) in a Chrome app window.
-{ pkgs, ... }:
+{ lib, osConfig, pkgs, ... }:
 let
-  port = "3080";
-
   dshBootstrap = pkgs.writeShellApplication {
     name = "dsh-bootstrap";
     runtimeInputs = with pkgs; [
@@ -21,10 +15,10 @@ let
   # builds; every nixpkgs nodejs fails with Unsupported/no-getter.
   nodeOfficial = pkgs.stdenv.mkDerivation rec {
     pname = "nodejs-official";
-    version = "24.19.0";
+    version = "24.22.3";
     src = pkgs.fetchurl {
       url = "https://nodejs.org/dist/v${version}/node-v${version}-linux-x64.tar.xz";
-      hash = "sha256-FLNC5xIE+BG95hU76OBLYq72PCNv75K1X5yDFUtAlkc=";
+      hash = "sha256-TysXWm1TpcYXqA26JnYjigaIzvKMbaTro1x9hE5m/Ps=";
     };
     nativeBuildInputs = [ pkgs.autoPatchelfHook ];
     buildInputs = [ pkgs.stdenv.cc.cc.lib ];
@@ -37,100 +31,46 @@ let
     '';
   };
 
-  dshUpdate = pkgs.writeShellApplication {
-    name = "dsh-update";
-    runtimeInputs = with pkgs; [
-      coreutils
-      nodeOfficial
-      systemd
-      util-linux
-    ];
+  dshSetup = pkgs.writeShellApplication {
+    name = "dsh-setup";
+    runtimeInputs = [ nodeOfficial pkgs.pnpm pkgs.git ];
     text = ''
-      check=0
-      if [ "''${1:-}" = "--check" ]; then
-        check=1
-        shift
-      fi
-      spec=''${1:-latest}
-
-      root=''${XDG_DATA_HOME:-$HOME/.local/share}/dsh
-      mkdir -p "$root"
-      exec 9> "$root/.update.lock"
-      flock 9
-
-      pkg_json=$root/node_modules/@deepseek-ai/dsh/package.json
-      current=none
-      if [ -f "$pkg_json" ]; then
-        current=$(node -p "require(process.argv[1]).version" "$pkg_json")
-      fi
-      target=$(npm view "@deepseek-ai/dsh@$spec" version | tail -n 1)
-      if [ -z "$target" ]; then
-        echo "dsh-update: no version for @deepseek-ai/dsh@$spec" >&2
+      ${dshBootstrap}/bin/dsh-bootstrap
+      checkout="$HOME/PROJECTS/DSH"
+      if [ ! -f "$checkout/apps/cli/src/bin.ts" ]; then
+        printf 'dsh-setup: private checkout unavailable at %s; verify GitHub SSH access\n' "$checkout" >&2
         exit 1
       fi
-
-      echo "dsh: installed $current, $spec is $target"
-      echo "     https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v$target"
-      if [ "$current" = "$target" ]; then
-        echo "dsh: up to date"
-        exit 0
-      fi
-      if [ "$check" = 1 ]; then
-        exit 0
-      fi
-
-      npm install --prefix "$root" --save-exact --no-audit --no-fund "@deepseek-ai/dsh@$target"
-      echo "dsh: $current -> $target"
-      systemctl --user try-restart dsh-web.service || true
+      cd "$checkout"
+      pnpm install --frozen-lockfile
     '';
   };
 
   dsh = pkgs.writeShellScriptBin "dsh" ''
-    bin="''${XDG_DATA_HOME:-$HOME/.local/share}/dsh/node_modules/.bin/dsh"
-    if [ ! -x "$bin" ]; then
-      ${dshUpdate}/bin/dsh-update || exit 1
+    checkout="$HOME/PROJECTS/DSH"
+    ${lib.optionalString (osConfig.networking.hostName == "pc") ''
+      checkout="$checkout/.worktrees/krimax-web"
+    ''}
+    entry="$checkout/apps/cli/src/bin.ts"
+    loader="$checkout/node_modules/tsx/dist/esm/index.mjs"
+    if [ ! -r "$entry" ] || [ ! -r "$loader" ]; then
+      printf 'dsh: private checkout or dependencies missing in %s\n' "$checkout" >&2
+      ${lib.optionalString (osConfig.networking.hostName != "pc") ''
+        echo "Run dsh-setup to install the private fork and its dependencies." >&2
+      ''}
+      exit 1
     fi
-    export PATH="${
-      pkgs.lib.makeBinPath [
-        nodeOfficial
-        pkgs.pnpm
-      ]
-    }:$PATH"
-    exec "$bin" "$@"
+    export PATH="${lib.makeBinPath [ nodeOfficial pkgs.pnpm ]}:$PATH"
+    export TSX_TSCONFIG_PATH="$checkout/tsconfig.json"
+    exec ${nodeOfficial}/bin/node --import "$loader" "$entry" "$@"
   '';
 
-  dshDesktop = pkgs.writeShellApplication {
-    name = "dsh-desktop";
-    runtimeInputs = with pkgs; [
-      coreutils
-      gnugrep
-      systemd
-    ];
-    text = ''
-      # The Web UI requires the per-launch ?token= URL that dsh web prints.
-      systemctl --user start dsh-web.service
-      invocation=$(systemctl --user show -p InvocationID --value dsh-web.service)
-      url=
-      for _ in $(seq 240); do
-        url=$(journalctl --user -o cat "_SYSTEMD_INVOCATION_ID=$invocation" \
-          | grep -o 'http://127\.0\.0\.1:${port}/?token=[A-Za-z0-9_-]*' | tail -n 1 || true)
-        [ -n "$url" ] && break
-        sleep 0.5
-      done
-      if [ -z "$url" ]; then
-        echo "dsh-desktop: dsh-web did not print its URL; see journalctl --user -u dsh-web" >&2
-        exit 1
-      fi
-      exec ${pkgs.google-chrome}/bin/google-chrome-stable --password-store=basic --app="$url" "$@"
-    '';
-  };
+  dshDesktop = pkgs.writeShellScriptBin "dsh-desktop" ''
+    exec ${pkgs.google-chrome}/bin/google-chrome-stable --app=https://dsh.karldk.net/ "$@"
+  '';
 in
 {
-  home.packages = [
-    dsh
-    dshUpdate
-    dshDesktop
-  ];
+  home.packages = [ dsh dshDesktop ] ++ lib.optional (osConfig.networking.hostName != "pc") dshSetup;
 
   systemd.user.services.dsh-bootstrap = {
     Unit.Description = "Clone the private DSH checkout if missing";
@@ -140,19 +80,6 @@ in
       TimeoutStartSec = 110;
     };
     Install.WantedBy = [ "default.target" ];
-  };
-
-  systemd.user.services.dsh-web = {
-    Unit.Description = "DeepSeek Harness Web UI";
-    Service = {
-      WorkingDirectory = "%h";
-      Environment = [
-        "PATH=%h/.local/bin:/run/wrappers/bin:%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
-      ];
-      ExecStart = "${dsh}/bin/dsh web --no-open --port ${port}";
-      Restart = "on-failure";
-      RestartSec = 3;
-    };
   };
 
   xdg.desktopEntries.dsh = {
