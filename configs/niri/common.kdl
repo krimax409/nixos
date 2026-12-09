@@ -46,8 +46,9 @@ layout {
     }
 }
 
-spawn-at-startup "env" "http_proxy=http://127.0.0.1:2080" "https_proxy=http://127.0.0.1:2080" "no_proxy=localhost,127.0.0.1,::1" "noctalia" "--daemon"
-spawn-at-startup "sh" "-c" "sleep 3 && exec keepassxc-unlocked"
+// noctalia читает мастер-ключ из Secret Service: ждём разблокировки KeePassXC,
+// иначе он покажет окно "Unlock Database".
+spawn-at-startup "sh" "-c" "timeout 30 systemctl --user start keepassxc.service; exec env http_proxy=http://127.0.0.1:2080 https_proxy=http://127.0.0.1:2080 no_proxy=localhost,127.0.0.1,::1 noctalia --daemon"
 // Floats XWayland windows (Steam) whose app_id arrives too late for
 // open-floating window-rules. See modules/home/niri.nix for the full note.
 spawn-at-startup "niri-float-apps"
