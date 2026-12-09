@@ -94,6 +94,9 @@
           modules = [ (./hosts + "/${host}") ];
           specialArgs = {
             inherit inputs;
+            # `host` is the hardware profile; `systemName` is the flake attribute.
+            # nh must use the latter: on pc the profile is "desktop".
+            systemName = host;
             host = settings.profile or host;
             hyprlandEnabled = settings.hyprlandEnabled or false;
             configRoot = settings.configRoot;

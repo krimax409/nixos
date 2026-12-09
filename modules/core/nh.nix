@@ -1,4 +1,4 @@
-{ host, pkgs, ... }:
+{ pkgs, systemName, ... }:
 {
   programs.nh = {
     enable = true;
@@ -6,7 +6,7 @@
       enable = true;
       extraArgs = "--keep-since 7d --keep 5";
     };
-    flake = "/etc/nixos/nixos-config#${host}";
+    flake = "/etc/nixos/nixos-config#${systemName}";
   };
 
   environment.systemPackages = with pkgs; [
