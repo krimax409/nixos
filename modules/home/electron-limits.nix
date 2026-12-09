@@ -1,41 +1,34 @@
 { config, lib, ... }:
-# Per-app memory limits через systemd scope drop-ins.
-# Работает для приложений, запущенных через desktop-entry → systemd scope.
+# Лимиты памяти для приложений через drop-in'ы systemd scope.
 #
-# Discord/Chrome/Spotify попадают в scope вида `app-discord-<PID>.scope`.
-# Drop-in `app-discord-.scope.d/limits.conf` применяется ко ВСЕМ таким scope.
+# Chromium/Electron сами переносят себя в scope `app-<desktop-id>-<PID>.scope`.
+# Drop-in с префиксом `app-<desktop-id>-.scope.d` применяется ко всем таким
+# scope. Дефис внутри desktop-id systemd экранирует как `\x2d`: Discord Canary
+# живёт в `app-discord\x2dcanary-<PID>.scope`, поэтому каталог называется так же.
+# Проверка: `systemctl --user show 'app-discord\x2dcanary-*.scope' -p DropInPaths`.
 #
-# MemoryHigh — мягкий лимит: при превышении ядро агрессивно реклеймит память,
-#              процесс тормозится, но не убивается. С zram реклейм дешёвый.
-# MemoryMax  — жёсткий лимит: при превышении cgroup OOM killer убивает самый
-#              тяжёлый процесс в cgroup (обычно рендерер). Discord перезагружает.
+# MemoryHigh — мягкий лимит: ядро агрессивно реклеймит, процесс тормозит, но живёт.
+# MemoryMax  — жёсткий лимит: OOM внутри cgroup убивает самый тяжёлый процесс
+#              (обычно рендерер), Discord перезагружает окно.
 {
   xdg.configFile = {
-    # Discord: main (~300 MiB) + renderer (~1-2 GiB норма, до 15 GiB утечка)
-    "systemd/user/app-discord-.scope.d/limits.conf".text = ''
+    # Discord Canary: main (~300 MiB) + renderer (1–2 GiB норма, до 15 GiB при утечке).
+    "systemd/user/app-discord\\x2dcanary-.scope.d/limits.conf".text = ''
       [Scope]
       MemoryHigh=6G
       MemoryMax=8G
     '';
 
-    # Chrome: каждый tab — отдельный процесс, scope для всех вместе
-    # У тебя суммарно ~6 GiB, но тут только scope от launcher (остальные в app-niri-env)
+    # Chrome: все вкладки в одном scope.
     "systemd/user/app-com.google.Chrome-.scope.d/limits.conf".text = ''
       [Scope]
       MemoryHigh=4G
       MemoryMax=6G
     '';
-
-    # Spotify: ~500 MiB норма, редко течёт
-    "systemd/user/app-spotify-.scope.d/limits.conf".text = ''
-      [Scope]
-      MemoryHigh=2G
-      MemoryMax=3G
-    '';
   };
 
-  # Перезагрузить systemd после изменения drop-in
+  # Drop-in'ы не являются unit-файлами, sd-switch их не отслеживает.
   home.activation.reloadSystemdUser = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    $DRY_RUN_CMD ${config.systemd.user.systemctlPath} --user daemon-reload
+    run ${config.systemd.user.systemctlPath} --user daemon-reload
   '';
 }

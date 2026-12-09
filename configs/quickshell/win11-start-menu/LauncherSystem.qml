@@ -27,7 +27,14 @@ Scope {
 
     function execute(action) {
         if (!Array.isArray(action?.command) || action.command.length === 0) return;
-        Quickshell.execDetached(action.command.map(part => String(part).replace("__USER__", userName)));
+        spawn("start-menu-" + (action.id || "action"), action.command.map(part => String(part).replace("__USER__", userName)));
+    }
+
+    function spawn(id, command, workingDirectory) {
+        const suffix = Date.now().toString(36) + Math.floor(Math.random() * 0x10000).toString(16);
+        const context = {command: Logic.scopedCommand(id, command, suffix)};
+        if (workingDirectory) context.workingDirectory = workingDirectory;
+        Quickshell.execDetached(context);
     }
 
     function refreshShortcuts() {

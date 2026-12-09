@@ -106,3 +106,13 @@ test('recent launches keep the latest app first and at most eight distinct IDs',
     assert.deepEqual(Array.from(logic.recordRecent(original, 'x')), ['x', 'a', 'b', 'c', 'd', 'e', 'f', 'g']);
     assert.deepEqual(Array.from(logic.recordRecent(original, 'c')), ['c', 'a', 'b', 'd', 'e', 'f', 'g', 'h']);
 });
+
+test('launches run in their own app scope with an escaped desktop ID', () => {
+    const command = Array.from(logic.scopedCommand('discord-canary', ['DiscordCanary', '--flag'], 'ab12'));
+    assert.deepEqual(command, [
+        'systemd-run', '--user', '--scope', '--quiet', '--collect', '--slice=app-graphical.slice',
+        '--unit=app-discord\\x2dcanary-ab12.scope', '--', 'DiscordCanary', '--flag',
+    ]);
+    assert.equal(logic.escapeUnitPart('org.gnome.Nautilus'), 'org.gnome.Nautilus');
+    assert.equal(logic.escapeUnitPart('.hidden app'), '\\x2ehidden\\x20app');
+});

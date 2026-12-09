@@ -79,7 +79,13 @@ Scope {
         if (!entry) return;
         hideMenu();
         recentIds = Logic.recordRecent(recentIds, entry.id);
-        entry.execute();
+        const command = Array.from(entry.command || []);
+        if (command.length === 0) {
+            entry.execute();
+        } else {
+            system.spawn(entry.id, entry.runInTerminal ? ["kitty", "-e"].concat(command) : command,
+                entry.workingDirectory);
+        }
         persist();
     }
 

@@ -80,19 +80,32 @@ float_rule("firefox-pip", ".*firefox$", "^Picture-in-Picture$")
 float_rule("bitwarden", "(?i)^bitwarden$")
 float_rule("bitwarden-browser", "(.*firefox|google-chrome)", "^Bitwarden$")
 float_rule("bitwarden-extension", "chrome-nngceckbapebfimnlniiiahkandclblb.*")
-float_rule("steam", "(?i)^steam$")
+-- Steam: главное окно (заголовок ровно "Steam") — обычная плитка, а друзья,
+-- чаты, "Special Offers"/новости и прочие окна клиента — плавающие.
+float_rule("steam", "(?i)^steam$", "negative:^Steam$")
+hl.window_rule({ name = "steam-main", match = { class = "(?i)^steam$", title = "^Steam$" }, tile = true })
+hl.window_rule({ name = "steam-friends", match = { class = "(?i)^steam$", title = "^Friends List$" },
+    size = {420, 900}, move = "monitor_w-window_w-16 monitor_h-window_h-58" })
 float_rule("steam-toast", "notificationtoasts.*", nil, "monitor_w-window_w-16 monitor_h-window_h-58")
 float_rule("discord-updater", "(?i)^discord$", "(?i)^(discord )?updat.*")
 float_rule("volume-mixer", "(org\\.pulseaudio\\.pavucontrol|pavucontrol)")
+-- Безымянные служебные окна XWayland (выпадающие меню Steam и т. п.) не должны
+-- забирать фокус, иначе они закрываются при перетаскивании.
+hl.window_rule({ name = "fix-xwayland-drags",
+    match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+    no_focus = true })
 hl.window_rule({ name = "noctalia-settings", match = { class = "dev\\.noctalia\\.Noctalia" },
     float = true, center = true, size = {1080, 920} })
 
 hl.on("hyprland.start", function()
     if not testing then
-        local shell = "env http_proxy=http://127.0.0.1:2080 https_proxy=http://127.0.0.1:2080 no_proxy=localhost,127.0.0.1,::1 noctalia --daemon"
+        -- noctalia хранит мастер-ключ в Secret Service. Если она обратится к
+        -- KeePassXC до разблокировки базы, тот покажет окно "Unlock Database",
+        -- поэтому сначала ждём keepassxc.service (active = база открыта).
+        local shell = "timeout 30 systemctl --user start keepassxc.service; "
+            .. "env http_proxy=http://127.0.0.1:2080 https_proxy=http://127.0.0.1:2080 no_proxy=localhost,127.0.0.1,::1 noctalia --daemon"
         if os.getenv("HYPRLAND_LAPTOP_UWSM") == "1" then shell = "uwsm finalize && " .. shell end
         hl.exec_cmd(shell)
-        hl.exec_cmd("sleep 3 && exec keepassxc-unlocked")
     end
 end)
 
@@ -284,6 +297,8 @@ key("CTRL + Left", "Уменьшить ширину колонки", dsp.layout(
 key("CTRL + Right", "Увеличить ширину колонки", dsp.layout("colresize +0.05"), repeatable)
 key("CTRL + Up", "Уменьшить высоту окна", function() adjust_height(-0.05) end, repeatable)
 key("CTRL + Down", "Увеличить высоту окна", function() adjust_height(0.05) end, repeatable)
+key("mouse:272", "Перетащить окно (зажать Super + левую кнопку)", dsp.window.drag(), { mouse = true })
+key("mouse:273", "Изменить размер окна (зажать Super + правую кнопку)", dsp.window.resize(), { mouse = true })
 key("mouse_down", "Фокус на колонку справа", dsp.layout("focus r"))
 key("mouse_up", "Фокус на колонку слева", dsp.layout("focus l"))
 key("CTRL + mouse_down", "Перейти на рабочий стол ниже", function() focus_adjacent(1) end)

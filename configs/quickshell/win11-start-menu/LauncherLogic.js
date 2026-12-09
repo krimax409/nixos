@@ -87,3 +87,22 @@ function reorderPins(pins, visibleIds, fromId, toIndex) {
 function recordRecent(recent, id) {
     return distinctIds([id, ...recent]).slice(0, 8);
 }
+
+// Запуск в отдельном systemd scope, а не внутри cgroup quickshell.service:
+// перезапуск меню не должен убивать запущенные из него приложения. Имя scope
+// следует XDG-соглашению app-<desktop-id>-<random>.scope, чтобы работали
+// drop-in'ы вида app-<desktop-id>-.scope.d (см. modules/home/electron-limits.nix).
+function escapeUnitPart(text) {
+    let out = "";
+    for (const ch of String(text || "app")) {
+        if (/[A-Za-z0-9:_.]/.test(ch)) out += ch;
+        else for (const byte of unescape(encodeURIComponent(ch))) out += "\\x" + byte.charCodeAt(0).toString(16).padStart(2, "0");
+    }
+    return out.startsWith(".") ? "\\x2e" + out.slice(1) : out;
+}
+
+function scopedCommand(id, command, suffix) {
+    const unit = "app-" + escapeUnitPart(id) + "-" + suffix + ".scope";
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+        "--slice=app-graphical.slice", "--unit=" + unit, "--"].concat(Array.from(command, String));
+}
