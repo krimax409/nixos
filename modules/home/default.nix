@@ -31,7 +31,6 @@
     ./niri.nix
     ./nvim.nix
     ./obsidian.nix
-    ./penpot-mcp.nix
     ./p10k
     ./packages
     ./quickshell-start-menu.nix
