@@ -174,10 +174,41 @@ in
   users.users.k.openssh.authorizedKeys.keyFiles = [ ./../../keys/desktop-local.pub ];
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./../../keys/desktop-local.pub ];
   services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
-  nix.settings.trusted-users = [ "root" ];
 
-  # Hermes backups run on `desktop` only; this box has no ~/.hermes.
-  systemd.timers.hermes-discord-backup.enable = lib.mkForce false;
+  # RTX 4070 Ti SUPER (Ada): NVIDIA рекомендует открытые модули ядра.
+  hardware.nvidia.open = true;
+
+  # Монитор обычно подключён к HDMI материнской платы (AMD iGPU Raphael), и
+  # Hyprland рисует на нём, а RTX остаётся для CUDA и игр. PRIME offload даёт
+  # команду `nvidia-offload <cmd>` для OpenGL-приложений; Vulkan/DXVK (Steam,
+  # Proton) и CUDA сами выбирают дискретную карту.
+  hardware.nvidia.prime = {
+    offload = {
+      enable = true;
+      enableOffloadCmd = true;
+    };
+    amdgpuBusId = "PCI:120:0:0"; # 78:00.0
+    nvidiaBusId = "PCI:1:0:0"; # 01:00.0
+  };
+
+  # UWSM подгружает этот файл перед запуском Hyprland. Если монитор висит на
+  # HDMI iGPU — композитор работает только на AMD (144 Гц — предел этого
+  # HDMI-режима), иначе на RTX через DisplayPort с 155 Гц. Значение с `@` нельзя
+  # класть в environment.sessionVariables: pam_env воспринимает `@` как
+  # подстановку и ругается.
+  home-manager.users.k.xdg.configFile."uwsm/env-hyprland".text = ''
+    HYPRLAND_MONITOR_MODE=2560x1440@155
+    if pc_amd_drm=$(readlink -e /dev/dri/by-path/pci-0000:78:00.0-card); then
+        for pc_hdmi_status in /sys/class/drm/"''${pc_amd_drm##*/}"-HDMI-A-*/status; do
+            [ -r "$pc_hdmi_status" ] && [ "$(cat "$pc_hdmi_status")" = connected ] || continue
+            export AQ_DRM_DEVICES="$pc_amd_drm"
+            HYPRLAND_MONITOR_MODE=2560x1440@144
+            break
+        done
+    fi
+    export HYPRLAND_MONITOR_MODE
+    unset pc_amd_drm pc_hdmi_status
+  '';
 
   home-manager.users.k.home.packages = [
     (pkgs.callPackage ../../pkgs/artcraft-launcher.nix { })
@@ -194,8 +225,6 @@ in
   ];
 
   environment.systemPackages = with pkgs; [ stress-ng ];
-
-  environment.sessionVariables.HYPRLAND_MONITOR_MODE = "2560x1440@155";
 
   powerManagement.cpuFreqGovernor = "performance";
 }

@@ -1,7 +1,13 @@
 { host, pkgs, ... }:
+let
+  # host — профиль железа: "desktop" у desktop и pc, где стоит NVIDIA.
+  nvidia = host == "desktop";
+in
 {
   programs.btop = {
     enable = true;
+    # btop-cuda показывает загрузку NVIDIA-GPU прямо в btop.
+    package = if nvidia then pkgs.btop-cuda else pkgs.btop;
 
     settings = {
       color_theme = "TTY";
@@ -11,7 +17,6 @@
     };
   };
 
-  home.packages = with pkgs; [
-    (if host == "desktop" then nvtopPackages.nvidia else nvtopPackages.amd)
-  ];
+  # nvtop видит все GPU сразу (на pc — RTX и AMD iGPU).
+  home.packages = [ pkgs.nvtop ];
 }

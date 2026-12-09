@@ -57,6 +57,9 @@ in
     restartUnits = [ "envoy.service" ];
   };
 
+  # Cloudflare приходит на origin через проброс порта роутера на LAN.
+  networking.firewall.interfaces.enp6s0.allowedTCPPorts = [ 443 ];
+
   services.envoy = {
     enable = true;
     package = pkgs.envoy-bin;

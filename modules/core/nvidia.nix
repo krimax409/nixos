@@ -1,8 +1,17 @@
+{ lib, pkgs, ... }:
 {
   hardware.nvidia = {
     modesetting.enable = true;
-    open = false;
+    # Открытые модули ядра поддерживаются начиная с Turing (RTX 20xx). Хост с
+    # подходящей картой включает их сам (см. hosts/pc).
+    open = lib.mkDefault false;
+    # Сохранять VRAM при suspend/hibernate: без этого после сна на Wayland
+    # бывают артефакты и падения приложений.
+    powerManagement.enable = true;
   };
+
+  # VA-API поверх NVDEC: аппаратное декодирование видео в браузерах и mpv.
+  hardware.graphics.extraPackages = [ pkgs.nvidia-vaapi-driver ];
 
   # DDC/CI over HDMI fails with the proprietary driver's hardware I2C
   # controller (known NVIDIA bug; ddcutil docs: "Special Nvidia Driver

@@ -1,13 +1,4 @@
-{
-  host,
-  hostname,
-  inputs,
-  pkgs,
-  ...
-}:
-let
-  throne = pkgs.callPackage "${inputs.throne-nixpkgs}/pkgs/by-name/th/throne/package.nix" { };
-in
+{ hostname, ... }:
 {
   networking = {
     hostName = hostname;
@@ -19,9 +10,8 @@ in
     ];
     firewall = {
       enable = true;
+      # SoundWire Server (modules/home/packages/gui.nix): звук с ПК на телефон.
       allowedTCPPorts = [
-        80
-        443
         59010
         59011
       ];
@@ -34,7 +24,6 @@ in
 
   programs.throne = {
     enable = true;
-    package = throne;
     tunMode.enable = true;
   };
 }

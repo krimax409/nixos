@@ -1,16 +1,11 @@
-{
-  pkgs,
-  username,
-  ...
-}:
+{ pkgs, ... }:
 {
   hardware = {
     graphics = {
       enable = true;
-      extraPackages = with pkgs; [
-        libva-vdpau-driver
-        libvdpau-va-gl
-      ];
+      # VDPAU поверх VA-API для старых плееров; VA-API даёт mesa (AMD/Intel)
+      # или nvidia-vaapi-driver (modules/core/nvidia.nix).
+      extraPackages = [ pkgs.libvdpau-va-gl ];
     };
     enableRedistributableFirmware = true;
 
