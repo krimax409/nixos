@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 
-TMP_FILE_UNOPTIMIZED="/tmp/recording_unoptimized.gif"
-TMP_PALETTE_FILE="/tmp/palette.png"
-TMP_MP4_FILE="/tmp/recording.mp4"
-TMP_GIF_RESULT="/tmp/gif_result"
+TMP_DIR="${XDG_RUNTIME_DIR:-/tmp}/record"
+mkdir -p "$TMP_DIR"
+TMP_FILE_UNOPTIMIZED="$TMP_DIR/recording_unoptimized.gif"
+TMP_PALETTE_FILE="$TMP_DIR/palette.png"
+TMP_MP4_FILE="$TMP_DIR/recording.mp4"
+TMP_GIF_RESULT="$TMP_DIR/gif_result"
 APP_NAME="Recorder"
 
 OUT_DIR="$HOME/Videos"
@@ -51,7 +53,7 @@ area() {
 }
 
 gif() {
-    touch /tmp/recording_gif
+    touch "$TMP_DIR/recording_gif"
     area
 }
 
@@ -59,7 +61,7 @@ stop() {
     if is_recorder_running; then
         kill $(pgrep -x wf-recorder)
 
-        if [[ -f /tmp/recording_gif ]]; then
+        if [[ -f "$TMP_DIR/recording_gif" ]]; then
             notify "Stopped Recording" "Starting GIF conversion phase..."
             FILENAME+="gif"
             convert_to_gif
@@ -68,8 +70,8 @@ stop() {
                 SavePath="$FILENAME"
             fi
             [[ $SavePath =~ \.gif$ ]] || SavePath+='.gif'
-            mv $TMP_GIF_RESULT $SavePath
-            wl-copy -t image/png < $SavePath
+            mv "$TMP_GIF_RESULT" "$SavePath"
+            wl-copy -t image/png < "$SavePath"
             notify "GIF conversion completed" "GIF saved to $SavePath"
         else
             FILENAME+="mp4"
@@ -78,8 +80,8 @@ stop() {
                 SavePath="$FILENAME"
             fi
             [[ $SavePath =~ \.mp4$ ]] || SavePath+='.mp4'
-            mv $TMP_MP4_FILE $SavePath
-            wl-copy -t video/mp4 < $SavePath
+            mv "$TMP_MP4_FILE" "$SavePath"
+            wl-copy -t video/mp4 < "$SavePath"
             notify "Stopped Recording" "Video saved to $SavePath"
         fi
 
@@ -87,7 +89,7 @@ stop() {
         [[ -f $TMP_PALETTE_FILE ]] && rm -f "$TMP_PALETTE_FILE"
         [[ -f $TMP_GIF_RESULT ]] && rm -f "$TMP_GIF_RESULT"
         [[ -f $TMP_MP4_FILE ]] && rm -f "$TMP_MP4_FILE"
-        [[ -f /tmp/recording_gif ]] && rm -f /tmp/recording_gif
+        [[ -f "$TMP_DIR/recording_gif" ]] && rm -f "$TMP_DIR/recording_gif"
 
         exit 0
     fi
@@ -102,7 +104,7 @@ if [ "$1" != "stop" ]; then
     [[ -f $TMP_PALETTE_FILE ]] && rm -f "$TMP_PALETTE_FILE"
     [[ -f $TMP_GIF_RESULT ]] && rm -f "$TMP_GIF_RESULT"
     [[ -f $TMP_MP4_FILE ]] && rm -f "$TMP_MP4_FILE"
-    [[ -f /tmp/recording_gif ]] && rm -f /tmp/recording_gif
+    [[ -f "$TMP_DIR/recording_gif" ]] && rm -f "$TMP_DIR/recording_gif"
 fi
 
 case "$1" in

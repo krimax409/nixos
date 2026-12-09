@@ -52,10 +52,8 @@ let
       "x-scheme-handler/about"
       "x-scheme-handler/http"
       "x-scheme-handler/https"
-      "x-scheme-handler/unknown"
     ];
     pdf = [ "application/pdf" ];
-    terminal = [ "terminal" ];
     discord = [ "x-scheme-handler/discord" ];
     figma = [ "x-scheme-handler/figma" ];
   };
@@ -69,7 +67,6 @@ in
 {
   xdg.configFile."mimeapps.list".force = true;
   xdg.mimeApps.enable = true;
-  xdg.mimeApps.associations.added = associations;
   xdg.mimeApps.defaultApplications = associations;
 
   home.sessionVariables = {

@@ -10,7 +10,7 @@ in
 {
   programs.ssh = {
     enable = true;
-    enableDefaultConfig = false; # Отключаем дефолтные настройки как рекомендовано
+    enableDefaultConfig = false;
     includes = [ "~/.ssh/config.local" ];
 
     settings = {
@@ -37,81 +37,62 @@ in
         IdentityFile = "~/.ssh/id_github";
         IdentitiesOnly = true;
       };
-    };
-
-    matchBlocks = {
       "jump" = {
-        hostname = "138.124.13.10";
-        user = "root";
-        identityFile = "~/.ssh/id_ed25519";
-        identitiesOnly = true;
+        HostName = "138.124.13.10";
+        User = "root";
+        IdentityFile = "~/.ssh/id_ed25519";
+        IdentitiesOnly = true;
       };
       "politmine_backend" = {
-        hostname = "144.76.36.70";
-        port = 1212;
-        user = "politmine_backend";
-        identityFile = "~/.ssh/id_ed25519";
-        identitiesOnly = true;
-        proxyJump = "jump";
+        HostName = "144.76.36.70";
+        Port = 1212;
+        User = "politmine_backend";
+        IdentityFile = "~/.ssh/id_ed25519";
+        IdentitiesOnly = true;
+        ProxyJump = "jump";
       };
       "politmine_frontend" = {
-        hostname = "144.76.36.70";
-        port = 1212;
-        user = "politmine_frontend";
-        identityFile = "~/.ssh/id_ed25519";
-        identitiesOnly = true;
-        proxyJump = "jump";
+        HostName = "144.76.36.70";
+        Port = 1212;
+        User = "politmine_frontend";
+        IdentityFile = "~/.ssh/id_ed25519";
+        IdentitiesOnly = true;
+        ProxyJump = "jump";
       };
       "hermes" = {
-        hostname = "192.168.1.60";
-        user = "hermes";
+        HostName = "192.168.1.60";
+        User = "hermes";
       };
-      "krimax-host" = {
-        hostname = "192.168.1.96";
-        user = "krimax";
+      "krimax krimax-host" = {
+        HostName = "192.168.1.96";
+        User = "krimax";
       };
       "nepupa-host" = {
-        hostname = "192.168.1.85";
-        user = "nepupa";
+        HostName = "192.168.1.85";
+        User = "nepupa";
       };
-      "vpn1" = {
-        hostname = "5.175.188.249";
-        user = "root";
-        forwardAgent = true;
-        serverAliveInterval = 30;
-        serverAliveCountMax = 3;
-        compression = true;
-      };
-      "vpn-server" = {
-        hostname = "5.175.188.249";
-        user = "root";
-        forwardAgent = true;
-        serverAliveInterval = 30;
-        serverAliveCountMax = 3;
-        compression = true;
+      # Агент не пробрасываем: root на сервере получил бы доступ ко всем ключам.
+      "vpn1 vpn-server" = {
+        HostName = "5.175.188.249";
+        User = "root";
+        ServerAliveInterval = 30;
+        ServerAliveCountMax = 3;
+        Compression = true;
       };
       "vpn-server-ipv6" = {
-        hostname = "2a0f:85c1:b73:5d4::a";
-        user = "root";
-        forwardAgent = true;
-        serverAliveInterval = 30;
-        serverAliveCountMax = 3;
-        compression = true;
-      };
-      "krimax" = {
-        hostname = "192.168.1.96";
-        user = "krimax";
+        HostName = "2a0f:85c1:b73:5d4::a";
+        User = "root";
+        ServerAliveInterval = 30;
+        ServerAliveCountMax = 3;
+        Compression = true;
       };
       "voidpack" = {
-        hostname = "192.168.1.80";
-        user = "void";
-        extraOptions = {
-          PreferredAuthentications = "password,publickey";
-          PubkeyAuthentication = "yes";
-        };
-        serverAliveInterval = 30;
-        serverAliveCountMax = 3;
-        compression = true;
+        HostName = "192.168.1.80";
+        User = "void";
+        PreferredAuthentications = "publickey,password";
+        ServerAliveInterval = 30;
+        ServerAliveCountMax = 3;
+        Compression = true;
       };
     };
   };
@@ -136,8 +117,6 @@ in
   services.ssh-agent.enable = true;
 
   programs.bash.profileExtra = lib.mkOrder 1000 preferBitwardenAgent;
-  programs.zsh = {
-    envExtra = lib.mkOrder 1000 preferBitwardenAgent;
-    profileExtra = lib.mkOrder 1000 preferBitwardenAgent;
-  };
+  # .zshenv читается и login-, и обычными шеллами — profileExtra не нужен.
+  programs.zsh.envExtra = lib.mkOrder 1000 preferBitwardenAgent;
 }

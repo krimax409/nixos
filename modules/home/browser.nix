@@ -128,10 +128,7 @@ in
   };
 
   systemd.user.services.throne-pac = {
-    Unit = {
-      Description = "Serve the Throne PAC file to Chromium browsers";
-      After = [ "nixos-activation.service" ];
-    };
+    Unit.Description = "Serve the Throne PAC file to Chromium browsers";
     Service = {
       ExecStart = "${pkgs.darkhttpd}/bin/darkhttpd ${config.xdg.configHome}/proxy --addr ${pacAddress} --port ${toString pacPort} --no-listing";
       Restart = "on-failure";

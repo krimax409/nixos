@@ -1,4 +1,14 @@
-{ host, lib, sshLanInterface ? null, ... }:
+{
+  lib,
+  systemName,
+  sshLanInterface ? null,
+  ...
+}:
+let
+  # На laptop может быть включён Tailscale SSH: он перехватывает порт 22 на
+  # tailscale0, и обычный OpenSSH через Tailscale доступен только на 2222.
+  extraSshPorts = lib.optional (systemName == "laptop") 2222;
+in
 {
   services = {
     tailscale = {
@@ -9,8 +19,7 @@
     openssh = {
       enable = true;
       openFirewall = false;
-      ports = [ 22 ] ++ lib.optional (host == "laptop") 2222;
-
+      ports = [ 22 ] ++ extraSshPorts;
       settings = {
         PasswordAuthentication = false;
         KbdInteractiveAuthentication = false;
@@ -19,10 +28,9 @@
     };
   };
 
-  # SSH is restricted to Tailscale and each host's trusted LAN interface.
-  # Laptop also listens on 2222 over tailscale0 as a migration fallback.
+  # SSH доступен только через Tailscale и доверенный LAN-интерфейс хоста.
   networking.firewall.interfaces = {
-    tailscale0.allowedTCPPorts = [ 22 ] ++ lib.optional (host == "laptop") 2222;
+    tailscale0.allowedTCPPorts = [ 22 ] ++ extraSshPorts;
   }
   // lib.optionalAttrs (sshLanInterface != null) {
     "${sshLanInterface}".allowedTCPPorts = [ 22 ];

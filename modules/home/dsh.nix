@@ -1,4 +1,9 @@
-{ lib, osConfig, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  systemName,
+  ...
+}:
 let
   dshBootstrap = pkgs.writeShellApplication {
     name = "dsh-bootstrap";
@@ -33,7 +38,11 @@ let
 
   dshSetup = pkgs.writeShellApplication {
     name = "dsh-setup";
-    runtimeInputs = [ nodeOfficial pkgs.pnpm pkgs.git ];
+    runtimeInputs = [
+      nodeOfficial
+      pkgs.pnpm
+      pkgs.git
+    ];
     text = ''
       ${dshBootstrap}/bin/dsh-bootstrap
       checkout="$HOME/PROJECTS/DSH"
@@ -48,19 +57,24 @@ let
 
   dsh = pkgs.writeShellScriptBin "dsh" ''
     checkout="$HOME/PROJECTS/DSH"
-    ${lib.optionalString (osConfig.networking.hostName == "pc") ''
+    ${lib.optionalString (systemName == "pc") ''
       checkout="$checkout/.worktrees/krimax-web"
     ''}
     entry="$checkout/apps/cli/src/bin.ts"
     loader="$checkout/node_modules/tsx/dist/esm/index.mjs"
     if [ ! -r "$entry" ] || [ ! -r "$loader" ]; then
       printf 'dsh: private checkout or dependencies missing in %s\n' "$checkout" >&2
-      ${lib.optionalString (osConfig.networking.hostName != "pc") ''
+      ${lib.optionalString (systemName != "pc") ''
         echo "Run dsh-setup to install the private fork and its dependencies." >&2
       ''}
       exit 1
     fi
-    export PATH="${lib.makeBinPath [ nodeOfficial pkgs.pnpm ]}:$PATH"
+    export PATH="${
+      lib.makeBinPath [
+        nodeOfficial
+        pkgs.pnpm
+      ]
+    }:$PATH"
     export TSX_TSCONFIG_PATH="$checkout/tsconfig.json"
     exec ${nodeOfficial}/bin/node --import "$loader" "$entry" "$@"
   '';
@@ -70,7 +84,11 @@ let
   '';
 in
 {
-  home.packages = [ dsh dshDesktop ] ++ lib.optional (osConfig.networking.hostName != "pc") dshSetup;
+  home.packages = [
+    dsh
+    dshDesktop
+  ]
+  ++ lib.optional (systemName != "pc") dshSetup;
 
   systemd.user.services.dsh-bootstrap = {
     Unit.Description = "Clone the private DSH checkout if missing";

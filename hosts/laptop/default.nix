@@ -47,26 +47,7 @@
   # срабатывает только на создании юзера (mutableUsers по умолчанию true).
   users.mutableUsers = false;
 
-  # Одноразовая миграция: чекаут репозитория живёт в ~/nixos (у desktop —
-  # ~/src/nixos-config). Переносит как старый чекаут /etc/nixos, так и
-  # прежнее расположение /home/k/src/nixos-config. Срабатывает только если
-  # /etc/nixos — сам чекаут (есть .git, нет nixos-config внутри).
-  # Симлинк /etc/nixos/nixos-config создаёт modules/core/nixos-config-link.nix.
-  system.activationScripts.nixos-config-home = ''
-    if [ -d /etc/nixos ] && [ ! -L /etc/nixos ] && [ -d /etc/nixos/.git ] && [ ! -e /etc/nixos/nixos-config ]; then
-      mv /etc/nixos /home/k/nixos
-      chown -R 1000:100 /home/k/nixos
-    elif [ -d /home/k/src/nixos-config ] && [ ! -L /home/k/src/nixos-config ]; then
-      mv /home/k/src/nixos-config /home/k/nixos
-      chown -R 1000:100 /home/k/nixos
-      rmdir /home/k/src 2>/dev/null || true
-    fi
-  '';
-
-  users.users.k.extraGroups = [
-    "input"
-    "gamemode"
-  ];
+  users.users.k.extraGroups = [ "input" ];
 
   # Локальный метапоиск для Kimi Code (mcp-searxng → SEARXNG_URL).
   # Loopback-only: ключа нет в сторе — уходит в settings.yml через env-файл.
@@ -97,7 +78,10 @@
         image_proxy = true;
       };
       # json обязателен: без него mcp-searxng получает 403.
-      search.formats = [ "html" "json" ];
+      search.formats = [
+        "html"
+        "json"
+      ];
       ui.infinite_scroll = false;
     };
   };

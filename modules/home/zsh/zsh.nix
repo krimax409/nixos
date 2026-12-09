@@ -1,8 +1,13 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
+  home.sessionVariables = {
+    EDITOR = "micro";
+    VISUAL = "micro";
+    MICRO_TRUECOLOR = "1";
+  };
+
   programs.zsh = {
     enable = true;
-    # enableCompletion = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
 
@@ -98,75 +103,65 @@
       zstyle ':fzf-tab:*' switch-group ',' '.'
     '';
 
-    initContent = ''
-      if [[ -r /run/secrets/infisical.env ]]; then
-        export INFISICAL_CLIENT_ID="$(< /run/secrets/infisical.env)"
-      fi
-      if [[ -r /run/secrets/infisical.secret ]]; then
-        export INFISICAL_CLIENT_SECRET="$(< /run/secrets/infisical.secret)"
-      fi
-      # Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-      # Initialization code that may require console input (password prompts, [y/n]
-      # confirmations, etc.) must go above this block; everything else may go below.
-      if [[ -r "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh" ]]; then
-        source "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh"
-      fi
+    initContent = lib.mkMerge [
+      # Instant prompt p10k должен стоять в самом начале .zshrc, до плагинов.
+      (lib.mkOrder 200 ''
+        if [[ -r "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh" ]]; then
+          source "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh"
+        fi
+      '')
+      ''
+        setopt sharehistory
+        setopt hist_ignore_space
+        setopt hist_ignore_all_dups
+        setopt hist_save_no_dups
+        setopt hist_ignore_dups
+        setopt hist_find_no_dups
+        setopt hist_expire_dups_first
+        setopt hist_verify
 
-      DISABLE_AUTO_UPDATE=true
-      DISABLE_MAGIC_FUNCTIONS=true
-      export "MICRO_TRUECOLOR=1"
+        source ~/.p10k.zsh
 
-      setopt sharehistory
-      setopt hist_ignore_space
-      setopt hist_ignore_all_dups
-      setopt hist_save_no_dups
-      setopt hist_ignore_dups
-      setopt hist_find_no_dups
-      setopt hist_expire_dups_first
-      setopt hist_verify
-
-      source ~/.p10k.zsh
-
-      # Use fd (https://github.com/sharkdp/fd) for listing path candidates.
-      # - The first argument to the function ($1) is the base path to start traversal
-      # - See the source code (completion.{bash,zsh}) for the details.
-      _fzf_compgen_path() {
-        fd --hidden --exclude .git . "$1"
-      }
-
-      # Use fd to generate the list for directory completion
-      _fzf_compgen_dir() {
-        fd --type=d --hidden --exclude .git . "$1"
-      }
-
-      # Advanced customization of fzf options via _fzf_comprun function
-      # - The first argument to the function is the name of the command.
-      # - You should make sure to pass the rest of the arguments to fzf.
-      _fzf_comprun() {
-        local command=$1
-        shift
-
-        case "$command" in
-          cd)           fzf --preview 'eza --tree --color=always {} | head -200' "$@" ;;
-          ssh)          fzf --preview 'dig {}'                   "$@" ;;
-          *)            fzf --preview "$show_file_or_dir_preview" "$@" ;;
-        esac
-      }
-
-      # Make sure that the terminal is in application mode when zle is active, since
-      # only then values from $terminfo are valid
-      if (( ''${+terminfo[smkx]} )) && (( ''${+terminfo[rmkx]} )); then
-        function zle-line-init() {
-          echoti smkx
+        # Use fd (https://github.com/sharkdp/fd) for listing path candidates.
+        # - The first argument to the function ($1) is the base path to start traversal
+        # - See the source code (completion.{bash,zsh}) for the details.
+        _fzf_compgen_path() {
+          fd --hidden --exclude .git . "$1"
         }
-        function zle-line-finish() {
-          echoti rmkx
-        }
-        zle -N zle-line-init
-        zle -N zle-line-finish
-      fi
 
-    '';
+        # Use fd to generate the list for directory completion
+        _fzf_compgen_dir() {
+          fd --type=d --hidden --exclude .git . "$1"
+        }
+
+        # Advanced customization of fzf options via _fzf_comprun function
+        # - The first argument to the function is the name of the command.
+        # - You should make sure to pass the rest of the arguments to fzf.
+        _fzf_comprun() {
+          local command=$1
+          shift
+
+          case "$command" in
+            cd)           fzf --preview 'eza --tree --color=always {} | head -200' "$@" ;;
+            ssh)          fzf "$@" ;;
+            *)            fzf --preview 'if [ -d {} ]; then eza --tree --color=always {} | head -200; else bat -n --color=always --line-range :500 {}; fi' "$@" ;;
+          esac
+        }
+
+        # Make sure that the terminal is in application mode when zle is active, since
+        # only then values from $terminfo are valid
+        if (( ''${+terminfo[smkx]} )) && (( ''${+terminfo[rmkx]} )); then
+          function zle-line-init() {
+            echoti smkx
+          }
+          function zle-line-finish() {
+            echoti rmkx
+          }
+          zle -N zle-line-init
+          zle -N zle-line-finish
+        fi
+      ''
+    ];
   };
 
   programs.zoxide = {

@@ -4,6 +4,8 @@
   username,
   host,
   hostname,
+  systemName,
+  hyprlandEnabled ? false,
   configRoot,
   homeStateVersion ? "24.05",
   ...
@@ -21,6 +23,8 @@
         username
         host
         hostname
+        systemName
+        hyprlandEnabled
         ;
     };
     users.${username} = {

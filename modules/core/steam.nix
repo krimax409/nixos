@@ -1,5 +1,8 @@
-{ pkgs, ... }:
+{ pkgs, username, ... }:
 {
+  # gamemoded меняет governor/приоритеты через polkit — правило требует группу.
+  users.users.${username}.extraGroups = [ "gamemode" ];
+
   environment.systemPackages = with pkgs; [
     mangohud
     protonup-ng

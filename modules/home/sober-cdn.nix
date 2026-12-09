@@ -1,4 +1,9 @@
-{ lib, hostname, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  systemName,
+  ...
+}:
 
 let
   # Roblox answers tr.rbxcdn.com with a bare CNAME and no address on some
@@ -101,7 +106,7 @@ let
     };
   };
 in
-lib.mkIf (hostname == "pc") {
+lib.mkIf (systemName == "pc") {
   home.packages = [ sober-with-cdn ];
 
   # XDG_DATA_HOME beats Flatpak's own export in XDG_DATA_DIRS.

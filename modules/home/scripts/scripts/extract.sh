@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-for i in "$@"; do
-    tar -xvzf $i
-    break
+for archive in "$@"; do
+    tar -xvzf "$archive"
 done

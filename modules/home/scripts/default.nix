@@ -1,21 +1,48 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   scriptDir = ./scripts;
-  scriptEntries = builtins.readDir scriptDir;
-  regularFiles = builtins.filter (name: scriptEntries.${name} == "regular") (
-    builtins.attrNames scriptEntries
-  );
-  shellScripts = builtins.filter (
-    name: name != "codex-update.sh" && builtins.match ".*\\.sh$" name != null
-  ) regularFiles;
-  mkScript = name: {
-    name = name;
-    value = pkgs.writeScriptBin (builtins.replaceStrings [ ".sh" ] [ "" ] name) (
-      builtins.readFile (scriptDir + "/${name}")
-    );
+  # Зависимости, которых может не быть в PATH сессии. Скрипт видит их первыми.
+  runtimeInputs = with pkgs; {
+    record = [
+      wf-recorder
+      gifsicle
+      slurp
+      ffmpeg
+      zenity
+      wl-clipboard
+      libnotify
+      procps
+    ];
+    monitor-brightness = [
+      ddcutil
+      jq
+    ];
+    music = [ audacious ];
+    lofi = [
+      mpv
+      procps
+    ];
+    vm-start = [
+      libvirt
+      virt-viewer
+    ];
   };
-  scriptsSet = builtins.listToAttrs (map mkScript shellScripts);
-  scripts = builtins.attrValues scriptsSet;
+  scripts = lib.pipe (builtins.readDir scriptDir) [
+    (lib.filterAttrs (
+      name: type: type == "regular" && lib.hasSuffix ".sh" name && name != "codex-update.sh"
+    ))
+    builtins.attrNames
+    (map (
+      file:
+      let
+        name = lib.removeSuffix ".sh" file;
+      in
+      pkgs.writeShellScriptBin name ''
+        export PATH="${lib.makeBinPath (runtimeInputs.${name} or [ ])}:$PATH"
+        ${builtins.readFile (scriptDir + "/${file}")}
+      ''
+    ))
+  ];
 in
 {
   home.packages = scripts;

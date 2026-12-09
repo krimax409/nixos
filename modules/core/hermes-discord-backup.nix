@@ -1,7 +1,7 @@
 {
   lib,
   pkgs,
-  host,
+  systemName,
   username,
   ...
 }:
@@ -13,7 +13,8 @@ let
   hermesHome = "/home/${username}/.hermes";
   ageKeyFile = "/home/${username}/.config/sops/age/keys.txt";
 in
-lib.mkIf (host == "desktop") {
+# Hermes живёт только на desktop; у pc и laptop нет ~/.hermes.
+lib.mkIf (systemName == "desktop") {
   sops.secrets.hermes-backup-webhook = {
     sopsFile = ../../secrets/hermes-backup.yaml;
     format = "yaml";

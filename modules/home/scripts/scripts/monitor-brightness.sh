@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# monitor-brightness — DDC/CI brightness control per niri output.
+# monitor-brightness — DDC/CI brightness control per output (Hyprland or niri).
 # Usage:
 #   monitor-brightness list          -> "OUTPUT:CURRENT:MAX" lines
 #   monitor-brightness get DP-1      -> current value (0-MAX)
@@ -18,7 +18,14 @@ mkdir -p "$CACHE_DIR"
 VCP_BRIGHTNESS=10
 
 refresh_maps() {
-    niri msg -j outputs > "$CACHE_DIR/outputs.json" 2> /dev/null || return 1
+    # Карта "имя выхода -> {model}" в формате `niri msg -j outputs`.
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE-}" ]; then
+        hyprctl -j monitors 2> /dev/null |
+            jq 'map({key: .name, value: {model: .model}}) | from_entries' \
+                > "$CACHE_DIR/outputs.json" || return 1
+    else
+        niri msg -j outputs > "$CACHE_DIR/outputs.json" 2> /dev/null || return 1
+    fi
     ddcutil detect > "$CACHE_DIR/detect.txt" 2> /dev/null || return 1
     : > "$CACHE_DIR/busmap"
 

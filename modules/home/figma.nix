@@ -33,8 +33,13 @@ in
   home.activation.figmaLinuxDisableThemes = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     settings="${config.xdg.configHome}/figma-linux/settings.json"
     if [ -f "$settings" ]; then
-      ${pkgs.jq}/bin/jq '.app.disableThemes = true' "$settings" > "$settings.tmp"
-      mv -f "$settings.tmp" "$settings"
+      # Битый JSON не должен валить всю активацию Home Manager.
+      if ${pkgs.jq}/bin/jq '.app.disableThemes = true' "$settings" > "$settings.tmp"; then
+        mv -f "$settings.tmp" "$settings"
+      else
+        rm -f "$settings.tmp"
+        echo "figma-linux: $settings is not valid JSON, leaving it alone" >&2
+      fi
     else
       mkdir -p "$(dirname "$settings")"
       echo '{"app":{"disableThemes":true}}' > "$settings"

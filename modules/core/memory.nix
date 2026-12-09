@@ -3,9 +3,9 @@
   # === 1. ZRAM — основной своп, диск только как fallback ===
   zramSwap = {
     enable = true;
-    algorithm = "zstd";        # хорошее сжатие при приемлемой нагрузке на CPU
-    memoryPercent = 50;        # логический лимит zram: ~16 GiB при 32 GiB RAM
-    priority = 100;            # выше дискового swap с отрицательным приоритетом
+    algorithm = "zstd"; # хорошее сжатие при приемлемой нагрузке на CPU
+    memoryPercent = 50; # логический лимит zram: ~16 GiB при 32 GiB RAM
+    priority = 100; # выше дискового swap с отрицательным приоритетом
   };
 
   boot.kernel.sysctl = {
@@ -34,21 +34,25 @@
   # === 3. EARLYOOM — убивать утечку до заморозки ===
   services.earlyoom = {
     enable = true;
-    freeMemThreshold = 5;      # <5% свободной RAM
-    freeSwapThreshold = 10;    # <10% свободного swap (включая zram)
+    freeMemThreshold = 5; # <5% свободной RAM
+    freeSwapThreshold = 10; # <10% свободного swap (включая zram)
 
-    # Не трогать критичные процессы
+    # Не трогать сессию: композитор, оболочку, терминал и системные демоны.
+    # earlyoom сравнивает с /proc/PID/comm (до 15 символов), обёртки Nix
+    # выглядят как `.Hyprland-wrapp`.
     extraArgs = [
-      "--avoid" "^(niri|kitty|sshd|systemd|gpg-agent)$"
-      # Предпочитать Electron/Chromium — они обычно виноваты
-      "--prefer" "^(\\.?(Discord|chrome|spotify|codex|zed)).*$"
+      "--avoid"
+      "^(\\.?([Hh]yprland|quickshell|noctalia|kitty|niri).*|qs|sshd|systemd.*|gpg-agent|Xwayland)$"
+      # Предпочитать Electron/Chromium — обычно течёт именно они.
+      "--prefer"
+      "^(\\.?(Discord|chrome|spotify|codex|zed)).*$"
     ];
   };
 
   # === 4. SYSTEMD-OOMD — убивать по memory pressure ===
   # Работает на основе PSI (Pressure Stall Information)
   systemd.oomd = {
-    enableRootSlice = false;   # не трогать системные сервисы
-    enableUserSlices = true;   # включить на user@.service
+    enableRootSlice = false; # не трогать системные сервисы
+    enableUserSlices = true; # включить на user@.service
   };
 }

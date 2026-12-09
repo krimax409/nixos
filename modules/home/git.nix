@@ -1,4 +1,4 @@
-{ pkgs, username, ... }:
+{ pkgs, ... }:
 {
   programs.git = {
     enable = true;
@@ -21,7 +21,6 @@
         ];
         "git@github.com:frost-phoenix/".insteadOf = "fp:";
       };
-      core.excludesFile = "/home/${username}/.config/git/.gitignore";
     };
   };
 
@@ -39,9 +38,7 @@
 
   home.packages = [ pkgs.gh ]; # pkgs.git-lfs
 
-  xdg.configFile."git/.gitignore".text = ''
-    .vscode
-  '';
+  programs.git.ignores = [ ".vscode" ];
 
   programs.zsh.shellAliases = {
     g = "lazygit";

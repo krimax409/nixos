@@ -1,4 +1,4 @@
-{ host, ... }:
+{ systemName, ... }:
 let
   # Прокси Throne для CLI-агентов. В обход, помимо loopback, идёт
   # 100.64.0.0/10 — CGNAT-диапазон Tailscale: peers тайлнета доступны только
@@ -47,10 +47,13 @@ in
       # nh wraps internal sudo calls in `env`, incompatible with NOPASSWD allowlist.
       # nixos-rebuild is in the allowlist → passwordless.
       # nfu uses nh intentionally: flake update is infrequent, tty password is fine.
-      nft = "sudo nixos-rebuild test --flake /etc/nixos/nixos-config#${host}";
-      nfs = "sudo nixos-rebuild switch --flake /etc/nixos/nixos-config#${host}";
+      # systemName — атрибут flake (pc/desktop/laptop); host — профиль железа,
+      # на pc он равен "desktop", поэтому для сборки не годится.
+      nft = "sudo nixos-rebuild test --flake /etc/nixos/nixos-config#${systemName}";
+      nfs = "sudo nixos-rebuild switch --flake /etc/nixos/nixos-config#${systemName}";
+      # Применить при следующей перезагрузке (обновление ядра/драйвера NVIDIA).
+      nfb = "sudo nixos-rebuild boot --flake /etc/nixos/nixos-config#${systemName}";
       nfu = "nh os switch --update";
-      # nix-search = "nh search";
 
       # python
       piv = "python -m venv .venv";
