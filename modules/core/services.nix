@@ -12,6 +12,8 @@
     };
     dbus.enable = true;
     fstrim.enable = true;
+    # Обновление прошивок (BIOS/UEFI, SSD, док-станции) через LVFS: fwupdmgr update.
+    fwupd.enable = true;
   };
   services.logind.settings = {
     Login = {
