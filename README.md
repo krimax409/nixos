@@ -1,35 +1,56 @@
 # KDK NixOS Config
 
-Личная конфигурация NixOS для двух машин: `desktop` и `laptop`. Основа —
-Nix Flakes, Home Manager, Niri и Noctalia.
+Личная конфигурация NixOS для трёх машин. Основа — Nix Flakes, Home Manager,
+Hyprland/Niri и Noctalia.
+
+| Хост      | Железо                                   | Сеанс по умолчанию        | stateVersion (system / home) |
+|-----------|------------------------------------------|---------------------------|------------------------------|
+| `pc`      | Ryzen 9 7950X, RTX 4070 Ti SUPER + iGPU  | Hyprland (Niri — fallback) | 26.05 / 24.05                |
+| `desktop` | NVIDIA                                   | Niri                      | 24.05 / 24.05                |
+| `laptop`  | AMDGPU/Mesa                              | Hyprland (Niri — fallback) | 25.11 / 25.11                |
 
 Конфигурация намеренно простая: обычные NixOS/Home Manager модули, явные
-импорты и никаких собственных фабрик, профилей или скрытых зависимостей.
+импорты и никаких собственных фабрик или скрытых зависимостей.
 
 ## Структура
 
 ```text
 .
-├── flake.nix                 # Входная точка и два хоста
+├── flake.nix                 # Входная точка и hostSettings для трёх хостов
 ├── configs/
+│   ├── hyprland/             # hyprland.lua и профиль Noctalia для Hyprland
 │   ├── niri/                 # Общая и host-specific конфигурация Niri
 │   ├── noctalia/             # База, палитры и GUI overrides Noctalia
+│   ├── quickshell/           # Меню «Пуск» (Super+D)
 │   └── proxy/                # Общий PAC для Chromium-браузеров
 ├── hosts/
-│   ├── desktop/              # Desktop hardware и настройки
-│   └── laptop/               # Laptop hardware и энергосбережение
+│   ├── pc/                   # Железо, GPU, envoy-origin для dsh.karldk.net
+│   ├── desktop/              # Desktop hardware, limine + Secure Boot
+│   └── laptop/               # Laptop hardware, TLP, WWAN, SearXNG
 ├── modules/
 │   ├── core/                 # Системные NixOS-модули
 │   └── home/                 # Home Manager и приложения
 │       ├── packages/         # CLI, GUI и dev-пакеты
 │       ├── scripts/          # Пользовательские скрипты
 │       └── zsh/              # Zsh, aliases и keybindings
-└── wallpapers/wallpaper.png # Текущие обои
+├── pkgs/                     # Собственные derivation'ы
+├── secrets/                  # sops + age (зашифровано)
+└── tests/                    # Проверки скриптов и лаунчера
 ```
 
+### specialArgs
+
+`flake.nix` передаёт в NixOS и Home Manager модули:
+
+- `systemName` — атрибут flake (`pc`, `desktop`, `laptop`). Используйте его,
+  когда нужно отличить конкретную машину или собрать её конфигурацию.
+- `host` — профиль железа. У `pc` он равен `"desktop"`, поэтому общие для
+  NVIDIA-машин настройки пишутся через `host == "desktop"`.
+- `hyprlandEnabled`, `hostname`, `username`, `configRoot`, `sshLanInterface`.
+
 Список общих системных модулей находится в `modules/core/default.nix`, список
-пользовательских модулей — в `modules/home/default.nix`. Виртуализация
-подключается отдельно в конфигурации каждого хоста.
+пользовательских модулей — в `modules/home/default.nix`. Загрузчик, NVIDIA и
+виртуализация подключаются в конфигурации каждого хоста.
 
 ## Команды
 
@@ -38,19 +59,12 @@ Nix Flakes, Home Manager, Niri и Noctalia.
 nix flake check --no-build
 
 # Собрать конфигурацию без активации
-nixos-rebuild build --flake .#desktop
-nixos-rebuild build --flake .#laptop
+nixos-rebuild build --flake .#pc
 
-# Подготовить desktop-конфигурацию к следующей загрузке
-sudo nixos-rebuild boot --flake path:/etc/nixos/nixos-config#desktop
-
-# Применить конфигурацию (пароль не требуется, см. «sudo и применение конфигурации»)
-# nft и nfs вызывают nixos-rebuild напрямую из sudo NOPASSWD allowlist.
-nft                # sudo nixos-rebuild test   --flake /etc/nixos/nixos-config
-nfs                # sudo nixos-rebuild switch --flake /etc/nixos/nixos-config
-
-# Обновить inputs
-nix flake update
+# Применить конфигурацию текущего хоста (без пароля, см. «sudo»)
+nft                # sudo nixos-rebuild test   --flake /etc/nixos/nixos-config#<systemName>
+nfs                # sudo nixos-rebuild switch --flake /etc/nixos/nixos-config#<systemName>
+nfb                # sudo nixos-rebuild boot   --flake …  — применится после перезагрузки
 
 # Обновить inputs и сразу применить (запросит пароль)
 nfu                # nh os switch --update
@@ -73,18 +87,26 @@ treefmt
 
 Затем явно добавьте файл в `imports` внутри `modules/home/default.nix`.
 
-## Hyprland на ноутбуке
+## Hyprland
 
-Конфигурация `laptop` выбирает Hyprland с прокручиваемыми колонками и Noctalia.
-Раскладка, правила окон и сочетания — в `configs/hyprland/hyprland.lua`, профиль
-панели — в `configs/hyprland/noctalia/config.toml`. Настройки и состояние Noctalia
-в Hyprland отделены от Niri. `desktop` по-прежнему использует Niri.
+`laptop` и `pc` по умолчанию входят в Hyprland с прокручиваемыми колонками и
+Noctalia. Раскладка, правила окон и сочетания — в `configs/hyprland/hyprland.lua`,
+профиль панели — в `configs/hyprland/noctalia/config.toml`. Настройки и
+состояние Noctalia в Hyprland отделены от Niri. `desktop` использует Niri.
+В `tuigreet` (`F3`) есть **Hyprland** и **Niri (fallback)**.
 
-На новой генерации в `tuigreet` (`F3`) есть **Hyprland** и **Niri (fallback)**.
-Для пробного входа на старой генерации из `tuigreet` можно выбрать команду
-через `F2` и указать `/home/k/.local/bin/hyprland-laptop`, если локальный
-лаунчер установлен. Вернуться в Niri можно из меню сеансов или через выбор
-предыдущей генерации NixOS при загрузке.
+## Видеокарта на pc
+
+Монитор обычно подключён к HDMI материнской платы: Hyprland работает на AMD iGPU
+(`AQ_DRM_DEVICES`), а RTX 4070 Ti SUPER остаётся для CUDA и игр. Логика выбора
+карты и режима монитора — в `~/.config/uwsm/env-hyprland`, который генерирует
+`hosts/pc/default.nix`. Если монитор подключить к RTX, Hyprland запустится на
+ней с 155 Гц.
+
+- Открытые модули ядра NVIDIA, VRAM сохраняется при suspend.
+- Vulkan/DXVK (Steam, Proton) и CUDA сами выбирают RTX. Для OpenGL-приложений:
+  `nvidia-offload <команда>`.
+- `nvtop` и `btop` показывают загрузку обеих карт.
 
 ## Niri и Noctalia
 
@@ -144,15 +166,16 @@ Chrome и Brave имеют три launcher-профиля: обычный исп
 `configs/proxy/throne.pac` с автоматическим fallback на прямое соединение.
 Локальный user-сервис отдаёт PAC браузерам по `http://127.0.0.1:18765/throne.pac`,
 `Proxy Only` всегда подключается через `127.0.0.1:2080`, а `Direct` полностью
-обходит прокси. TUN-режим Throne отключён; правила внешних маршрутов задаются
-в самом Throne. Локальные адреса PAC всегда направляет напрямую.
+обходит прокси. Права на TUN-режим Throne выдаёт `programs.throne.tunMode`;
+правила внешних маршрутов задаются в самом Throne. Локальные адреса PAC всегда направляет напрямую.
 
 ## sudo и применение конфигурации
 
 `modules/core/sudo.nix` разрешает пользователю беспарольный `sudo` для
-фиксированного списка команд: `nixos-rebuild`, `systemctl` и `git`. Пути указаны
-через `/run/current-system/sw/bin/`, то есть содержимое меняется только вместе с
-самой конфигурацией, и подменить их без root нельзя.
+`nixos-rebuild`, `systemctl` и `git`. Это осознанный компромисс: через любую из
+этих команд процесс от имени пользователя может получить root (например,
+`git -c core.pager=…` или пересборка из репозитория в `$HOME`). Всё остальное из
+`wheel` требует пароль.
 
 `nh` в этот список **не входит намеренно.** Он несовместим с allowlist по своему
 устройству:
@@ -189,28 +212,38 @@ Chrome и Brave имеют три launcher-профиля: обычный исп
 запрещён.
 
 Порт 22 **не открыт глобально.** `services.openssh.openFirewall = false`, а
-доступ выдаётся через `networking.firewall.interfaces`: `tailscale0` на обеих
-машинах и host-specific LAN-интерфейс (`enp8s0` на desktop, `wlp3s0` на
-laptop) как аварийный путь. Laptop дополнительно слушает порт 2222 только на
+доступ выдаётся через `networking.firewall.interfaces`: `tailscale0` на всех
+машинах и host-specific LAN-интерфейс (`enp6s0` на pc, `enp8s0` на desktop,
+`wlp3s0` на laptop). Laptop дополнительно слушает порт 2222 только на
 `tailscale0`, чтобы обычный OpenSSH оставался доступен независимо от Tailscale
-SSH на порту 22. Это важно, потому что глобальное правило открыло бы SSH и на
-публичных IPv6-адресах.
+SSH на порту 22. Глобальное правило открыло бы SSH и на публичных
+IPv6-адресах. На pc дополнительно разрешён root-логин по ключу с `desktop`
+для `nixos-rebuild --target-host root@pc`.
 
 Публичные ключи лежат в `keys/` и подключаются через
 `users.users.<user>.openssh.authorizedKeys.keyFiles`. OpenSSH читает и
 `%h/.ssh/authorized_keys`, и `/etc/ssh/authorized_keys.d/%u`, поэтому
 декларативные ключи добавляются к существующим императивным, а не заменяют их.
 
+## Секреты
+
+`secrets/*.yaml` зашифрованы sops (age-ключ в `~/.config/sops/age/keys.txt`,
+см. `modules/home/sops-bootstrap.nix`). Общие секреты лежат в
+`secrets/common.yaml`, пароли laptop — в `secrets/passwords.yaml`.
+
+Secret Service (`org.freedesktop.secrets`) даёт KeePassXC — user-сервис
+`keepassxc`, база открывается keyfile'ом без пароля
+(`modules/home/keepassxc.nix`).
+
 ## Особенности
 
 - Niri и Noctalia работают нативно на Wayland; XWayland обеспечивает
   `xwayland-satellite`.
-- NVIDIA включена только на desktop; laptop использует AMDGPU/Mesa.
-- Steam, Gamescope, GameMode, QEMU/KVM и virt-manager включены на обеих машинах.
-- Codex CLI берётся из отдельного закреплённого input `codex-nixpkgs`.
-- Zed, VS Code, Unity, Neovim и инструменты разработки установлены декларативно.
-- JetBrains Mono Nerd Font устанавливается из nixpkgs.
-- Некоторые приложения используют локальный прокси `127.0.0.1:2080`.
+- NVIDIA есть на `pc` и `desktop`; laptop использует AMDGPU/Mesa.
+- Steam, Gamescope, GameMode, QEMU/KVM и virt-manager включены на всех машинах.
+- Приложения из меню «Пуск» запускаются в собственных systemd scope
+  (`app-<id>-*.scope`), а не внутри `quickshell.service`.
+- Некоторые приложения используют локальный прокси Throne `127.0.0.1:2080`.
 
-Стабильные значения `system.stateVersion` и `home.stateVersion` не должны
-обновляться вместе с nixpkgs: для `desktop` это `24.05`, для `laptop` — `25.11`.
+Значения `system.stateVersion` и `home.stateVersion` (см. таблицу выше) не
+обновляются вместе с nixpkgs.
