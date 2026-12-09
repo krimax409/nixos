@@ -3,6 +3,7 @@
   inputs,
   username,
   host,
+  hostname,
   configRoot,
   homeStateVersion ? "24.05",
   ...
@@ -19,6 +20,7 @@
         inputs
         username
         host
+        hostname
         ;
     };
     users.${username} = {

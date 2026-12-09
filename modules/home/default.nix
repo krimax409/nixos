@@ -37,6 +37,7 @@
     ./quickshell-start-menu.nix
 
     ./scripts
+    ./sober-cdn.nix
     ./spotify.nix
     ./ssh.nix
     ./superfile
