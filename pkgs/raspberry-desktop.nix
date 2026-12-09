@@ -6,7 +6,7 @@
   yarnBuildHook,
   nodejs,
   yarn,
-  electron_41-bin,
+  electron-bin,
   makeWrapper,
   makeDesktopItem,
   copyDesktopItems,
@@ -14,11 +14,14 @@
 }:
 
 let
-  electron = electron_41-bin;
+  # Неверсионированный electron-bin — актуальная поддерживаемая ветка;
+  # закреплённые electron_NN-bin со временем помечаются insecure.
+  electron = electron-bin;
 in
 stdenv.mkDerivation {
   pname = "raspberry-desktop";
-  version = "2.1.3";
+  # Версия следует за input'ом raspberryDesktop (ветка raspberry).
+  version = (lib.importJSON "${inputs.raspberryDesktop}/package.json").version;
 
   src = inputs.raspberryDesktop;
 

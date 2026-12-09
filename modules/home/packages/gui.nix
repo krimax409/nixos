@@ -1,4 +1,9 @@
-{ inputs, osConfig ? { }, pkgs, ... }:
+{
+  inputs,
+  pkgs,
+  systemName,
+  ...
+}:
 let
   zcode = pkgs.stdenv.mkDerivation rec {
     pname = "zcode";
@@ -111,6 +116,10 @@ let
 
   raspberryDesktop = pkgs.callPackage ../../../pkgs/raspberry-desktop.nix { inherit inputs; };
 
+  # Готовый .deb апстрима: их flake собирает Rust с нуля, тянет в closure
+  # ~4 ГБ toolchain и сыплет eval-warnings. pkgs.dbx — заглушка «removed».
+  dbxDesktop = pkgs.callPackage ../../../pkgs/dbx.nix { };
+
   orcaIde = pkgs.appimageTools.wrapAppImage rec {
     pname = "orca-ide";
     version = "1.4.274";
@@ -123,7 +132,7 @@ let
         url = "https://github.com/stablyai/orca/releases/download/v${version}/orca-linux.AppImage";
         hash = "sha256-THnB/cXz3UV5taQak1pZQD11HGAfKVzah4vAbma30mA=";
       };
-      postExtract = pkgs.lib.optionalString ((osConfig.networking.hostName or null) == "pc") ''
+      postExtract = pkgs.lib.optionalString (systemName == "pc") ''
         install -m444 ${./orca-relay-proxy.cjs} "$out/resources/orca-relay-proxy.cjs"
         printf '%s\n' 'require("./orca-relay-proxy.cjs")({ nativeWebSocket: true })' > "$out/resources/orca-relay-worker-proxy.cjs"
         ${pkgs.python3}/bin/python3 ${./orca-relay-proxy.py} "$out/resources/app.asar"
@@ -131,28 +140,27 @@ let
     };
 
     extraInstallCommands = ''
-      install -Dm444 ${appimageContents}/orca-ide.desktop -t $out/share/applications/
-      install -Dm444 ${appimageContents}/orca-ide.png \
-        -t $out/share/icons/hicolor/512x512/apps/
-      substituteInPlace $out/share/applications/orca-ide.desktop \
-        --replace-fail 'Exec=AppRun' "Exec=$out/bin/orca-ide"
+            install -Dm444 ${appimageContents}/orca-ide.desktop -t $out/share/applications/
+            install -Dm444 ${appimageContents}/orca-ide.png \
+              -t $out/share/icons/hicolor/512x512/apps/
+            substituteInPlace $out/share/applications/orca-ide.desktop \
+              --replace-fail 'Exec=AppRun' "Exec=$out/bin/orca-ide"
 
-      # On niri Chromium cannot detect a desktop environment, so OSCrypt picks
-      # the BASIC_TEXT backend and safeStorage.isEncryptionAvailable() is
-      # false. Orca then keeps the cloud account session memory-only and every
-      # restart logs the user out. Force libsecret (KeePassXC Secret Service).
-      # KeePassXC does not ship a D-Bus activation file, so briefly wait for
-      # it to claim org.freedesktop.secrets before launching.
-      mv $out/bin/orca-ide $out/bin/.orca-ide-wrapped
-      cat > $out/bin/orca-ide <<'EOF'
-#!${pkgs.runtimeShell}
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-  ${pkgs.systemd}/bin/busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.DBus.Properties Get ss org.freedesktop.Secret.Service Collections >/dev/null 2>&1 && break
-  sleep 1
-done
-exec "$(dirname "$(readlink -f "$0")")/.orca-ide-wrapped" --password-store=gnome-libsecret "$@"
-EOF
-      chmod +x $out/bin/orca-ide
+            # On niri Chromium cannot detect a desktop environment, so OSCrypt picks
+            # the BASIC_TEXT backend and safeStorage.isEncryptionAvailable() is
+            # false. Orca then keeps the cloud account session memory-only and every
+            # restart logs the user out. Force libsecret (KeePassXC Secret Service)
+            # and wait until the keepassxc user service is active (DB unlocked).
+            mv $out/bin/orca-ide $out/bin/.orca-ide-wrapped
+            cat > $out/bin/orca-ide <<'EOF'
+      #!${pkgs.runtimeShell}
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        ${pkgs.systemd}/bin/systemctl --user is-active --quiet keepassxc.service && break
+        sleep 1
+      done
+      exec "$(dirname "$(readlink -f "$0")")/.orca-ide-wrapped" --password-store=gnome-libsecret "$@"
+      EOF
+            chmod +x $out/bin/orca-ide
     '';
 
     meta = {
@@ -255,7 +263,7 @@ in
     zcode
 
     ## Database
-    inputs.dbx.packages.${pkgs.stdenv.hostPlatform.system}.dbx-desktop
+    dbxDesktop
 
     ## Multimedia
     audacity

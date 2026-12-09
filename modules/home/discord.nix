@@ -1,4 +1,10 @@
-{ config, options, pkgs, lib, ... }:
+{
+  config,
+  options,
+  pkgs,
+  lib,
+  ...
+}:
 let
   discordPackage = config.programs.nixcord.finalPackage.discord;
 
@@ -43,10 +49,11 @@ in
 {
   # Own the user-level entry, which takes precedence over profile desktop entries.
   xdg.dataFile."applications/discord-canary.desktop".source =
-    pkgs.runCommand "discord-canary.desktop" { } ''
-      substitute "${discordPackage}/share/applications/discord-canary.desktop" "$out" \
-        --replace-fail 'Exec=DiscordCanary ' 'Exec=${lib.getExe' discordPackage "DiscordCanary"} '
-    '';
+    pkgs.runCommand "discord-canary.desktop" { }
+      ''
+        substitute "${discordPackage}/share/applications/discord-canary.desktop" "$out" \
+          --replace-fail 'Exec=discord-canary ' 'Exec=${lib.getExe' discordPackage "discord-canary"} '
+      '';
 
   # Equicord/Nixcord is the only Discord client installed here.
   # Keep the normal emoji set: no external Apple Emoji CSS/theme is loaded.

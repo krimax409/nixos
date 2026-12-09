@@ -1,4 +1,8 @@
-{ inputs, pkgs, systemStateVersion ? "24.05", ... }:
+{
+  pkgs,
+  systemStateVersion ? "24.05",
+  ...
+}:
 {
   nix = {
     settings = {
@@ -7,6 +11,16 @@
         "nix-command"
         "flakes"
         "pipe-operators"
+        "configurable-impure-env"
+      ];
+      # Часть бинарников (claude-code, openh264 для Discord) отдаёт 403 на
+      # российские IP. Загрузки fixed-output derivation'ов (fetchurl и т.п.)
+      # идут через прокси Throne; подстановки из cache.nixos.org это не трогает.
+      # Если Throne не запущен, падают только локальные загрузки.
+      impure-env = [
+        "http_proxy=http://127.0.0.1:2080"
+        "https_proxy=http://127.0.0.1:2080"
+        "no_proxy=localhost,127.0.0.1,::1"
       ];
       substituters = [ "https://cache.nixos.org" ];
       trusted-public-keys = [
@@ -22,7 +36,7 @@
     wget
     git
     vscode
-    inputs.codex-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.codex
+    codex
   ];
 
   fonts.fontconfig.defaultFonts = {

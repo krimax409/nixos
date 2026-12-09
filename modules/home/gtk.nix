@@ -1,11 +1,4 @@
-{
-  inputs,
-  pkgs,
-  ...
-}:
-let
-  codexPkgs = inputs.codex-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-in
+{ config, pkgs, ... }:
 {
   fonts.fontconfig.enable = true;
   home.packages = with pkgs; [
@@ -28,7 +21,7 @@ in
     };
     theme = {
       name = "Colloid-Green-Dark-Gruvbox";
-      package = codexPkgs.colloid-gtk-theme.override {
+      package = pkgs.colloid-gtk-theme.override {
         colorVariants = [ "dark" ];
         themeVariants = [ "green" ];
         tweaks = [
@@ -38,12 +31,11 @@ in
         ];
       };
     };
+    # GTK4 берёт ту же тему (новый дефолт HM — null).
+    gtk4.theme = config.gtk.theme;
     iconTheme = {
-      # Временно используем Adwaita вместо Papirus - слишком долго собирается
       name = "Adwaita";
       package = pkgs.adwaita-icon-theme;
-      # name = "Papirus-Dark";
-      # package = pkgs.papirus-icon-theme.override { color = "black"; };
     };
     cursorTheme = {
       name = "Posy_Cursor";

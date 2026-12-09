@@ -1,28 +1,12 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 let
   cliproxyapi = pkgs.callPackage ../../../pkgs/cliproxyapi.nix { };
-
-  secretspecMain = pkgs.callPackage ../../../pkgs/secretspec.nix { };
-
-  bunLatest = pkgs.stdenvNoCC.mkDerivation {
-    pname = "bun";
-    version = "1.4.2";
-    src = pkgs.fetchurl {
-      url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.2/bun-linux-x64.zip";
-      hash = "sha256-NjaPrvdSeHXV/6UuU81IAhdB8qg+tiCKjdZAaNQiqRM=";
-    };
-    nativeBuildInputs = [ pkgs.unzip ];
-    installPhase = ''
-      install -Dm755 bun $out/bin/bun
-      ln -s bun $out/bin/bunx
-    '';
-  };
 
   # Upstream CLIs are distributed through npm rather than nixpkgs. Keep the
   # versions explicit while letting their own package managers resolve the
   # JavaScript dependency trees on first use.
   omp = pkgs.writeShellScriptBin "omp" ''
-    exec ${bunLatest}/bin/bunx --bun @oh-my-pi/pi-coding-agent@18.1.20 "$@"
+    exec ${pkgs.bun}/bin/bunx --bun @oh-my-pi/pi-coding-agent@18.1.20 "$@"
   '';
   kimi = pkgs.writeShellScriptBin "kimi" ''
     exec ${pkgs.nodejs}/bin/npx --yes @moonshot-ai/kimi-code@2.7.3 "$@"
@@ -41,9 +25,7 @@ in
     ncdu # disk space
     ripgrep # grep replacement
     sops # encrypted secrets
-    age # age encryption CLI
     bitwarden-cli # bw — fetch sops age key from Bitwarden on new machines
-    secretspecMain # upstream main build for Infisical verification
 
     ## Tools / useful cli
     asciinema
@@ -67,7 +49,7 @@ in
     yt-dlp-light
 
     ## TUI
-    inputs.purple.packages.${pkgs.stdenv.hostPlatform.system}.default
+    (pkgs.callPackage ../../../pkgs/purple.nix { }) # TUI SSH manager
     toipe # typing test in the terminal
     tomato-c # TUI pomodoro timer
     ttyper # cli typing test

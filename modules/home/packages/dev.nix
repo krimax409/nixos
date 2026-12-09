@@ -53,8 +53,7 @@
     pkg-config
 
     ## Python
-    python3
-    python312Packages.ipython
+    (python3.withPackages (ps: [ ps.ipython ]))
     uv # Python package installer and resolver
   ];
 }

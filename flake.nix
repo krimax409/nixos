@@ -4,8 +4,6 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    codex-nixpkgs.url = "github:NixOS/nixpkgs/master";
-
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -17,12 +15,7 @@
     };
 
     noctalia = {
-      url = "github:noctalia-dev/noctalia/v5.6.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    purple = {
-      url = "github:erickochen/purple";
+      url = "github:noctalia-dev/noctalia/v5.7.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -35,19 +28,6 @@
       url = "github:4evy/nixcord";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
-    };
-
-    flake-utils.url = "github:numtide/flake-utils/v1.0.0";
-
-    dbx = {
-      url = "github:t8y2/dbx";
-      inputs.flake-utils.follows = "flake-utils";
-    };
-
-    # Remove this source input once Throne 1.2.2 reaches nixos-unstable.
-    throne-nixpkgs = {
-      url = "github:TomaSajt/nixpkgs/0cbdc25b4df6051689052125cb550485f09dfb59";
-      flake = false;
     };
 
   };
