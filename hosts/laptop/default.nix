@@ -117,4 +117,29 @@
       cpupower
     ];
   };
+
+  # ThinkPad X13 Gen 2a + Intel 660p (SSDPEKNW010T8): after a warm reboot the
+  # firmware still enumerates the SSD but cannot read it if APST left the drive
+  # in its deepest power state (PS4), so it drops into the F12 boot menu; only a
+  # cold boot worked. Keep APST during normal use (battery), but on shutdown and
+  # reboot disable it and wake the drive to PS0 before the kernel resets.
+  systemd.services.nvme-wake-before-reboot = {
+    description = "Wake the NVMe SSD before reboot so the firmware can boot from it";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    unitConfig.DefaultDependencies = false;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.coreutils}/bin/true";
+      ExecStop = pkgs.writeShellScript "nvme-wake-before-reboot" ''
+        for ctrl in /sys/class/nvme/nvme*; do
+          [ -e "$ctrl" ] || continue
+          echo 0 > "$ctrl/power/pm_qos_latency_tolerance_us" || true
+          ${pkgs.nvme-cli}/bin/nvme set-feature "/dev/''${ctrl##*/}" -f 0x02 -v 0 || true
+        done
+      '';
+    };
+  };
 }
