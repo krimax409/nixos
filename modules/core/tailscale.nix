@@ -28,6 +28,11 @@ in
     };
   };
 
+  # Провайдерский DPI обрывает долгое управляющее соединение Tailscale на
+  # порту 80 ("map response long-poll timed out"): laptop висел в NoState и
+  # не получал список устройств. Через HTTPS на 443 соединение не трогают.
+  systemd.services.tailscaled.environment.TS_FORCE_NOISE_443 = "true";
+
   # SSH доступен только через Tailscale и доверенный LAN-интерфейс хоста.
   networking.firewall.interfaces = {
     tailscale0.allowedTCPPorts = [ 22 ] ++ extraSshPorts;
